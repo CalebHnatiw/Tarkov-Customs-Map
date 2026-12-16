@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Customs 3D map: spawns, loot, routes</title>
-<meta name="claude:search" content="A 3D viewer of a game-style industrial map rebuilt from the game's own scene layout: every building, vehicle, fence, container and tree as a simplified version of its real shape, at its real position, angle and size, on the real terrain, with doors shown open. Orbit or pan over it like a map, or walk through it at eye height, fly, or walk with collisions and climb stairs. Switch between a light and a more detailed quality mode.">
+<meta name="claude:search" content="A 3D viewer of the Customs map: every building, vehicle, fence, container and tree as a simplified version of its real shape, at its real position, angle and size, on the real terrain, with doors shown open. Orbit or pan over it like a map, or walk through it at eye height, fly, or walk with collisions and climb stairs. Switch between a light and a more detailed quality mode.">
 <style>
 :root{color-scheme:dark;--bg:#0b0c0d;--panel:rgba(16,17,19,.92);--ink:#e8e6e1;--dim:#9a9890;--line:#2a2d31;--acc:#e3b341}
 *{box-sizing:border-box;min-width:0}
@@ -114,14 +114,14 @@ body.circling canvas{cursor:crosshair}
 <div id="poi"></div>
 <div class="hud" id="layers">Map info
   <div class="row">
-    <button id="lBoss" title="Where each boss can spawn: the boss's zones from the server config, points and radius from the game files"><span class="key" style="background:#e0473b"></span>Boss spawns</button>
+    <button id="lBoss" title="Where each boss can spawn"><span class="key" style="background:#e0473b"></span>Boss spawns</button>
     <div class="sub" id="sBoss"></div>
-    <button id="lSnipe" title="Sniper scav spawn points from the game files"><span class="key" style="background:#e6d35a"></span>Sniper scavs</button>
-    <button id="lPmc" title="Every PMC spawn point in the game files: where real players load in"><span class="key" style="background:#4da3ff"></span>PMC spawns</button>
+    <button id="lSnipe" title="Sniper scav spawn points"><span class="key" style="background:#e6d35a"></span>Sniper scavs</button>
+    <button id="lPmc" title="Every PMC spawn point: where real players load in"><span class="key" style="background:#4da3ff"></span>PMC spawns</button>
     <div class="sub" id="sPmc"></div>
-    <button id="lScav" title="Every scav spawn zone in the game files: player scavs and AI scavs"><span class="key" style="background:#d9a05b"></span>Scav spawns</button>
+    <button id="lScav" title="Every scav spawn zone: player scavs and AI scavs"><span class="key" style="background:#d9a05b"></span>Scav spawns</button>
     <div class="sub" id="sScav"></div>
-    <button id="lExfil" title="Every exfil and transit point in the game file, with its name"><span class="key" style="background:#58c46b"></span>Exfils</button>
+    <button id="lExfil" title="Every exfil and transit point, with its name"><span class="key" style="background:#58c46b"></span>Exfils</button>
     <div class="sub" id="sExfil"></div>
     <button id="lLoot" title="Every loot spawn: containers, stashes, gun racks and loose loot (floor, shelf and table spawns)"><span class="key" style="background:#e3b341"></span>Loot spawns</button>
     <div class="sub" id="sLoot"></div>
@@ -159,7 +159,7 @@ import {MapControls} from 'three/addons/controls/MapControls.js';
 import {MeshBVH} from 'https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js';
 {
 const $=id=>document.getElementById(id);
-var PRE10='(pre-1.0 odds, could be different since the 1.0 release)';   // every loot chance comes from pre-1.0 data (SPT 3.11 = EFT 0.16.1)
+var PRE10='(pre-1.0 odds, could be different since the 1.0 release)';   // every loot chance is from before the 1.0 release
 const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,logarithmicDepthBuffer:true});   // log depth: no far-away flicker between roads, floors and ground
 const TEST=location.hash==='#test';
@@ -193,7 +193,7 @@ const unb64=s=>{const bin=atob(s),out=new Uint8Array(bin.length);for(let i=0;i<b
 const data=await fetch('data.json').then(r=>r.json());
 const tjson=await getJSON('terrain.json','terrain');const tbuf=unb64(tjson.b64);
 
-// ---------- terrain (full resolution from the game; three x = -Unity x, z = Unity z) ----------
+// ---------- terrain ----------
 const tiles=data.tiles.map(t=>({...t,h:new Uint16Array(tbuf,t.off,t.n*t.n)}));
 function heightAt(x,z){x=-x;for(const t of tiles){const d=t.size/(t.n-1);const u=(x-t.x0)/d,v=(z-t.z0)/d;
   if(u<0||v<0||u>t.n-1||v>t.n-1)continue;const i=Math.min(t.n-2,Math.floor(u)),j=Math.min(t.n-2,Math.floor(v)),fx=u-i,fy=v-j,h=t.h,n=t.n;
@@ -307,7 +307,7 @@ function drawLabels(){for(const l of lab){pv.copy(l.v).project(camera);const vis
   l.d.style.display=vis?'':'none';if(vis){l.d.style.left=((pv.x+1)/2*innerWidth)+'px';l.d.style.top=((1-pv.y)/2*innerHeight)+'px';}}}
 
 
-// ---------- map info: bosses, exfils, loot (pois.json, from the game's scene files) ----------
+// ---------- map info: bosses, exfils, loot (pois.json) ----------
 let pois=null;try{pois=await fetch('pois.json').then(r=>r.json());}catch(e){}
 const EXK={pmc:['PMC','#58c46b','P'],scav:['Scav','#5aa9e6','S'],shared:['Co-op','#c98be8','C'],secret:['Secret','#e3b341','★'],transit:['Transit','#b48cf0','T']};
 const LTK={safe:['Safe','#e3b341','$'],pc:['PC','#7fd0e0','▣'],cash:['Cash register','#9ad16b','¢'],weapon:['Weapon crate','#d98c4a','W'],gun:['Gun rack / safe','#e06c4a','G'],
@@ -354,11 +354,11 @@ if(pois){
   __bossRefresh();
   for(const q of bpts)q.m.bossRef=q;for(const l of zlab)l.m.bossRef=l;
   let SPW=null;try{SPW=await fetch('spawns.json').then(r=>r.json());}catch(e){}
-  if(SPW){for(const q of SPW.pmc){const k=SPK[q.k];const nn=q.n>1?` (${q.n} spots here)`:'';addMark('pmc',q.k,q.p,'PMC spawn'+(q.k==='coop'?' (co-op)':'')+nn,k[2],k[1],'',true,`PMC spawn${q.k==='coop'?' for co-op groups':''}${nn}\nyou load in on one of the spots a few metres apart${q.g?'\nspawn group: '+q.g+' side':''}\nfrom the installed game files`);}
-    for(const q of SPW.scav){const k=SCK[q.k];addMark('scav',q.k,q.p,'Scav spawn · '+q.w,k[2],k[1],'',true,`Scav spawn zone (${q.z})\nwho: ${q.w}${q.r?'\nAI scavs appear within about '+q.r+' m of this point':''}\nfrom the installed game files`);}}
-  for(const sn of pois.snipers||[]){addMark('snipe','pt',sn.p,sn.name,'⌖','#e6d35a','',false,sn.name+' (spawn point from the game files)');}
+  if(SPW){for(const q of SPW.pmc){const k=SPK[q.k];const nn=q.n>1?` (${q.n} spots here)`:'';addMark('pmc',q.k,q.p,'PMC spawn'+(q.k==='coop'?' (co-op)':'')+nn,k[2],k[1],'',true,`PMC spawn${q.k==='coop'?' for co-op groups':''}${nn}\nyou load in on one of the spots a few metres apart${q.g?'\nspawn group: '+q.g+' side':''}`);}
+    for(const q of SPW.scav){const k=SCK[q.k];addMark('scav',q.k,q.p,'Scav spawn · '+q.w,k[2],k[1],'',true,`Scav spawn zone (${q.z})\nwho: ${q.w}${q.r?'\nAI scavs appear within about '+q.r+' m of this point':''}`);}}
+  for(const sn of pois.snipers||[]){addMark('snipe','pt',sn.p,sn.name,'⌖','#e6d35a','',false,sn.name+' (spawn point)');}
 
-  // every loot spawn (loot.json): containers and stashes from the scene files, loose loot from the server loot tables
+  // every loot spawn (loot.json): containers, stashes and loose loot
   let LT=null;try{LT=await fetch('loot.json').then(r=>r.json());}catch(e){}window.__LT=LT;
   if(LT){for(const k of Object.keys(LTK))delete LTK[k];LOOT_ON.clear();
     for(const [k,l,c,i] of LT.cats){LTK[k]=[l,c,i];if(k.startsWith('c_'))LOOT_ON.add(k);}
@@ -378,7 +378,7 @@ if(pois){
   const tog=(btn,layer,subId)=>{$(btn).onclick=e=>{layerOn[layer]=!layerOn[layer];e.currentTarget.classList.toggle('on',layerOn[layer]);if(subId)$(subId).classList.toggle('show',layerOn[layer]);
     if(layer==='boss')ringGrp.visible=layerOn.boss;};};
   tog('lBoss','boss','sBoss');tog('lSnipe','snipe');tog('lExfil','exfil','sExfil');tog('lLoot','loot','sLoot');tog('lPmc','pmc','sPmc');tog('lScav','scav','sScav');
-  $('lNote').textContent='Spawn points from the game files. Boss zones show the general area a boss can spawn in, not where he is. Boss chances are from live trackers (16 Dec 2026) and change often. Which exfils are open is decided each raid.';
+  $('lNote').textContent='Boss zones show the general area a boss can spawn in, not where he is. Boss chances are from live trackers (16 Dec 2026) and change often. Which exfils are open is decided each raid.';
 }else{$('layers').hidden=true;}
 const pq=new THREE.Vector3();
 function drawPois(){if(!pois)return;const cp=camera.position;for(const m of mk){let vis=layerOn[m.layer]&&(m.layer==='you'||m.layer==='goal'||m.layer==='find'||(m.layer==='exfil'?EX_ON.has(m.sub):m.layer==='loot'?LOOT_ON.has(m.sub):m.layer==='pmc'?SP_ON.has(m.sub):m.layer==='scav'?SC_ON.has(m.sub):m.bossRef?m.bossRef.on:true));
@@ -472,7 +472,7 @@ window.__key=(code,down)=>{keys[code]=down?1:0;};window.__down=(x,z,y0=10)=>{con
 // ---------- loop ----------
 const clock=new THREE.Clock(),dir=new THREE.Vector3();
 
-// ---------- route planner: walkability grid nav.png (0.5 m cells, built from the game geometry) ----------
+// ---------- route planner: walkability grid nav.png (0.5 m cells) ----------
 const NW=3080,NH=1700,NX0=-920,NZ0=-430,NC=.5;
 let NAV=null,EDGE=null;
 async function loadNav(){if(NAV)return NAV;
@@ -612,7 +612,7 @@ window.__find=async q=>{await loadFind();const i=FI.items.findIndex(([n])=>n.toL
 window.__routeTo=(x,z,gx,gz)=>{setMode('spot');me={x,z};mk.find(q=>q.layer==='you').v.set(x,heightAt(x,z)+1.5,z);layerOn.you=true;return setGoal(gx,gz);};
 window.__route=(x,z,exName)=>{setMode('exfil');setMe(x,z);const i=pois.exfils.findIndex(e=>e.name===exName);exSel.value=String(i);return runRoutes();};
 
-// ---------- quests: server quest data matched to the game's quest zones and the doors' keys (quests.json) ----------
+// ---------- quests (quests.json) ----------
 let QD=null;try{QD=await fetch('quests.json').then(r=>r.json());}catch(e){}
 const active=new Map();   // quest id -> {card, marks}
 const norm=t=>t.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\b(i ?m|im|i am|on|the|quest|task|doing|a|for|my|have|got|of)\b/g,' ').replace(/\s+/g,' ').trim();
@@ -636,7 +636,7 @@ function addQuest(Q){if(active.has(Q.id))return;const marks=[];const card=docume
     for(const b of o.behind||[]){spots.push(b.p);add(b.p,i+1,`item behind this ${b.what}`,b.key,false);}
     const keys=[...new Set([...o.keys.map(k=>k.key),...(o.behind||[]).map(b=>b.key)])];
     if(keys.length){const k=document.createElement('span');k.className='k';k.textContent='Key: '+keys.join(', ');li.appendChild(k);}
-    if(!spots.length&&o.type==='find'){const n=document.createElement('span');n.className='n';n.textContent='Spawn spot is not in the game files.';li.appendChild(n);}
+    if(!spots.length&&o.type==='find'){const n=document.createElement('span');n.className='n';n.textContent='No known spawn spot.';li.appendChild(n);}
     if(spots.length){li.title='Show on the map';li.onclick=()=>flyTo(spots[0]);}else li.style.cursor='default';
     ol.appendChild(li);});
   for(const e of spotsAll.values()){const nums=[...e.nums].join(', ');const keys=[...e.keys];const what=[...e.whats][0];

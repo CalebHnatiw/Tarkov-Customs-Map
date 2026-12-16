@@ -4294,6 +4294,5 @@
 "tool",
 "Toolbox"
 ]
-],
-"note": "Positions from the game scene files. Which boss uses which zone, and exfil availability, are decided by the game server."
+]
 }

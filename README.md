@@ -16,7 +16,6 @@ A free interactive 3D help map of Customs from Escape from Tarkov. Open it in yo
 
 ## Notes
 - Loot odds come from loot data recorded before the 1.0 release. They could be different now, and the map says so next to every percentage. Marked and locked rooms were buffed after that data.
-- Spawn points, containers and the map layout come from the game's own map files.
 - Desktop browser recommended; the map is about 60 MB and takes a few seconds to load.
 
 Fan-made and unofficial. Not affiliated with or endorsed by Battlestate Games. Escape from Tarkov and its assets belong to Battlestate Games.

@@ -73,8 +73,7 @@
    "z": -117.2
   }
  ],
- "source": "EFT Customs scene files (custom_*.unity), extracted 2026-12-12",
- "units": "metres, three.js axes (x east, y up, z = -Unity z)",
+ "units": "metres",
  "water": [
   [
    70.2,
