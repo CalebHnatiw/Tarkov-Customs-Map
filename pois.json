@@ -354,13 +354,14 @@
 "id": "reshala",
 "name": "Reshala",
 "color": "#e0473b",
-"note": "with 4 guards",
-"chance": 30,
+"note": "with 2 to 4 guards. 60% PvP, 75% PvE, live trackers 2026-12-16, changes often",
+"chance": 60,
 "zones": [
 "ZoneDormitory",
 "ZoneGasStation",
 "ZoneScavBase"
-]
+],
+"chancePve": 75
 },
 {
 "id": "cultists",

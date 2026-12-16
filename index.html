@@ -348,7 +348,7 @@ if(pois){
     for(const l of zlab){const act=zoneBoss(l.z).filter(b=>BOSS_ON.has(b.id));const oth=!zoneBoss(l.z).length&&BOSS_ON.has('other');l.on=act.length>0||oth;
       const col=act.length?act[0].color:OTHER.color;l.ic.style.background=col;l.m.d.querySelector('.nm').textContent=`${l.name} · ${act.length?act.map(b=>b.name.split(' (')[0]).join(' / '):'event points'} · ${l.n} spawn point${l.n>1?'s':''}`;}};
   for(const b of [...bl,OTHER]){const btn=document.createElement('button');const fixed=b.zones.length||b.id==='other';
-    btn.innerHTML=`<span class="key" style="background:${b.color}"></span>${b.name}${b.chance!=null?' · '+b.chance+'%':''}`;btn.title=b.note||'';
+    btn.innerHTML=`<span class="key" style="background:${b.color}"></span>${b.name}${b.chance!=null?' · '+b.chance+'%'+(b.chancePve!=null?' PvP, '+b.chancePve+'% PvE':''):''}`;btn.title=b.note||'';
     if(!fixed){btn.disabled=true;btn.style.opacity=.55;btn.title=b.name+': '+b.note;}
     btn.classList.toggle('on',BOSS_ON.has(b.id));btn.onclick=()=>{BOSS_ON.has(b.id)?BOSS_ON.delete(b.id):BOSS_ON.add(b.id);btn.classList.toggle('on',BOSS_ON.has(b.id));__bossRefresh();};$('sBoss').appendChild(btn);}
   __bossRefresh();
@@ -378,7 +378,7 @@ if(pois){
   const tog=(btn,layer,subId)=>{$(btn).onclick=e=>{layerOn[layer]=!layerOn[layer];e.currentTarget.classList.toggle('on',layerOn[layer]);if(subId)$(subId).classList.toggle('show',layerOn[layer]);
     if(layer==='boss')ringGrp.visible=layerOn.boss;};};
   tog('lBoss','boss','sBoss');tog('lSnipe','snipe');tog('lExfil','exfil','sExfil');tog('lLoot','loot','sLoot');tog('lPmc','pmc','sPmc');tog('lScav','scav','sScav');
-  $('lNote').textContent='Spawn points from the game files. Boss zones and chances from the server config (SPT copy, may lag a live patch). Which exfils are open is decided each raid.';
+  $('lNote').textContent='Spawn points from the game files. Boss zones show the general area a boss can spawn in, not where he is. The Reshala chance is from live trackers (16 Dec 2026); the other boss chances are from an older server config and may be out of date. Which exfils are open is decided each raid.';
 }else{$('layers').hidden=true;}
 const pq=new THREE.Vector3();
 function drawPois(){if(!pois)return;const cp=camera.position;for(const m of mk){let vis=layerOn[m.layer]&&(m.layer==='you'||m.layer==='goal'||m.layer==='find'||(m.layer==='exfil'?EX_ON.has(m.sub):m.layer==='loot'?LOOT_ON.has(m.sub):m.layer==='pmc'?SP_ON.has(m.sub):m.layer==='scav'?SC_ON.has(m.sub):m.bossRef?m.bossRef.on:true));
