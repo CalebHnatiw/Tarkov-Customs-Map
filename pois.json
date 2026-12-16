@@ -336,19 +336,21 @@
 "id": "partisan",
 "name": "Partisan",
 "color": "#5fbf8f",
-"note": "no fixed spawn, he roams",
-"chance": 30,
-"zones": []
+"note": "no fixed spawn, he roams. 25% PvP and PvE, live trackers 2026-12-16, changes often",
+"chance": 25,
+"zones": [],
+"chancePve": 25
 },
 {
 "id": "goons",
 "name": "Goons (Knight, Big Pipe, Birdeye)",
 "color": "#f08a24",
-"note": "roam between maps",
-"chance": 30,
+"note": "Knight, Big Pipe and Birdeye together, roam between maps. 20% PvP, 25% PvE, live trackers 2026-12-16, changes often",
+"chance": 20,
 "zones": [
 "ZoneScavBase"
-]
+],
+"chancePve": 25
 },
 {
 "id": "reshala",
@@ -367,11 +369,12 @@
 "id": "cultists",
 "name": "Cultist Priest",
 "color": "#a46be0",
-"note": "with 4 cultists, night only",
-"chance": 15,
+"note": "with 4 cultists, night only. 20% PvP, 30% PvE, live trackers 2026-12-16, changes often",
+"chance": 20,
 "zones": [
 "ZoneScavBase"
-]
+],
+"chancePve": 30
 }
 ],
 "boss": [
