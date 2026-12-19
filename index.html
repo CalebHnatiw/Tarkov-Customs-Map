@@ -59,7 +59,10 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 body.picking canvas{cursor:crosshair}
 #erase{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
 #erase .hint{color:var(--dim);font-size:12px;margin-top:4px;line-height:1.3}
+#route .esz{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:6px}#route .esz input{flex:1}#route .esz span{min-width:38px;text-align:right}
+#hz{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
 #erase .esz{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:6px}#erase .esz input{flex:1}
+#hz .nbtns{display:flex;gap:4px;margin-top:6px}#hz .nbtns button{flex:1}
 #erase .nbtns{display:flex;gap:4px;margin-top:6px}#erase .nbtns button{flex:1}
 body.erasing canvas{cursor:none}
 #notes{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
@@ -92,8 +95,7 @@ body.circling canvas{cursor:crosshair}
 #quest .sugg button{display:block;width:100%;text-align:left;min-height:28px;padding:3px 8px;font-size:13px;margin-top:3px}
 #poi .ic.qm{background:#ffd23f;color:#0b0c0d}
 #poi .ic.qk{background:#f2c14e;color:#0b0c0d;border-radius:3px}
-#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:20px;color:var(--dim);z-index:9;pointer-events:none;text-align:center;padding:20px}
-#loading .lnote{font-size:15px;max-width:440px;line-height:1.4;opacity:.85}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;color:var(--dim);z-index:9;pointer-events:none}
 </style>
 <div class="hud" id="title"><h1>Customs 3D map</h1><p>Fan-made help map for Escape from Tarkov. Not affiliated with Battlestate Games.</p></div>
 <div class="hud" id="tools">
@@ -104,6 +106,7 @@ body.circling canvas{cursor:crosshair}
   <button id="bTilt">3D view</button>
   <button id="bLabels" class="on">Labels</button>
   <button id="bShadow" class="on">Shadows</button>
+  <button id="bTrees" class="on" title="Show or hide trees and bushes">Trees</button>
   <button id="bReset">Reset view</button>
 </div>
 <div class="hud" id="quality">Quality
@@ -148,11 +151,18 @@ body.circling canvas{cursor:crosshair}
       <button id="rSafe" class="on"><span><span class="key" style="background:#38d39f"></span> Safer, along the edge</span><span id="rSafeD"></span></button>
       <button id="rClear">Clear route</button>
     </div>
+    <div id="hz">Hot zones <span class="t" style="color:var(--dim);font-size:12px">(the safer route avoids these)</span>
+      <button id="hzMark" style="width:100%;margin-top:4px" title="Click the map to add a hot zone. Click inside one to remove it">Mark hot zones</button>
+      <label class="esz">Zone size <input id="hzSize" type="range" min="5" max="80" step="1" value="20"> <span id="hzSizeV">20 m</span></label>
+      <label class="esz">Stay away <input id="hzAway" type="range" min="0" max="100" step="5" value="30"> <span id="hzAwayV">30 m</span></label>
+      <div class="hint" id="hzHint">Click Mark hot zones, then click every hot spot on the map. Click inside a zone to remove it.</div>
+      <div class="nbtns"><button id="hzUndo">Undo</button><button id="hzClear">Clear all</button></div>
+    </div>
   </div>
   <small id="lNote"></small>
 </div>
 
-<div id="loading"><span id="loadingT">Loading map…</span><small class="lnote">First load takes longer because the 3D shapes have to download to your browser. Later visits are quicker.</small></div>
+<div id="loading">Loading map…</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -183,7 +193,7 @@ Object.assign(sun.shadow.camera,{left:-260,right:260,top:260,bottom:-260,near:10
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.35;
 scene.add(sun);scene.add(sun.target);
 
-const say=t=>{const l=$('loadingT');if(l)l.textContent=t;};
+const say=t=>{const l=$('loading');if(l)l.textContent=t;};
 async function getJSON(u,what){const r=await fetch(u);if(!r.ok)throw new Error(u+' '+r.status);
   const total=+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;
@@ -205,6 +215,7 @@ const PM={w:1540,h:850,r:null,g:null,b:null};
 try{const bmp=await createImageBitmap(await fetch('playmask.png').then(r=>r.blob()),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
   const cv=new OffscreenCanvas(PM.w,PM.h),cx=cv.getContext('2d');cx.drawImage(bmp,0,0);const px=cx.getImageData(0,0,PM.w,PM.h).data;
   PM.r=new Uint8Array(PM.w*PM.h);PM.g=new Uint8Array(PM.w*PM.h);PM.b=new Uint8Array(PM.w*PM.h);for(let i=0;i<PM.w*PM.h;i++){PM.r[i]=px[i*4];PM.g[i]=px[i*4+1];PM.b[i]=px[i*4+2];}}catch(e){}
+let TREES=new Set();try{TREES=new Set(await fetch('trees_0.10.json').then(r=>r.json()));}catch(e){}   // Trees toggle (Caleb, 2026-12-19)
 let VEG=new Set();try{VEG=new Set(await fetch('veg_0.10.json').then(r=>r.json()));}catch(e){}
 let playTex=null;
 if(PM.r){const d=new Uint8Array(PM.w*PM.h*4);for(let i=0;i<PM.w*PM.h;i++){d[i*4]=PM.r[i];d[i*4+1]=PM.g[i];d[i*4+3]=255;}
@@ -282,7 +293,7 @@ async function buildLevel(L){
       if(VEG.has(ids[k])){if(!inPlay(cx,cz,'b'))continue;}   // trees and bushes: trunk within 1 m of walkable ground
       else if(!inPlay(cx,cz,'g')&&!(R>6&&[[R,0],[-R,0],[0,R],[0,-R]].some(([dx,dz])=>inPlay(cx+dx*.7,cz+dz*.7,'g'))))continue; }
     X.set(M[q],M[q+1],M[q+2],M[q+9], M[q+3],M[q+4],M[q+5],M[q+10], M[q+6],M[q+7],M[q+8],M[q+11], 0,0,0,1);
-    const id=bm.addInstance(gid[ids[k]]);bm.setMatrixAt(id,X);n++;BID.push(id,M[q+9],M[q+11]);}
+    const id=bm.addInstance(gid[ids[k]]);bm.setMatrixAt(id,X);n++;if(TREES.has(ids[k]))(L.tree||(L.tree=[])).push(id);BID.push(id,M[q+9],M[q+11]);}
   L.bid=new Float32Array(BID);L.mesh=bm;L.stats={tris:ni/3,objects:n};L.geos=geos;L.ids=ids;L.M=M;L.n=inst.n;
   // bounding spheres per model (local) for picking what is near the player
   L.sph=geos.map(g=>{g.computeBoundingSphere();return g.boundingSphere;});
@@ -293,7 +304,7 @@ async function setQuality(q){
   const L=LEVELS[q];
   if(!L.mesh){try{await buildLevel(L);}catch(e){$('qNote').textContent='Detailed mode isn’t built yet.';return false;}}
   for(const k in LEVELS)if(LEVELS[k].mesh)LEVELS[k].mesh.visible=k===q;
-  current=q;$('qLight').classList.toggle('on',q==='light');$('qHigh').classList.toggle('on',q==='high');note();window.__eraseRebuild?.();return true;}
+  current=q;$('qLight').classList.toggle('on',q==='light');$('qHigh').classList.toggle('on',q==='high');note();window.__eraseRebuild?.();applyTrees();return true;}
 await setQuality('light');
 {const l=$('loading');if(l)l.remove();}
 const busy=async q=>{const lo=document.createElement('div');lo.id='loading';document.body.appendChild(lo);await setQuality(q);lo.remove();};
@@ -302,6 +313,11 @@ $('qLight').onclick=()=>busy('light');$('qHigh').onclick=()=>busy('high');
 // ---------- labels ----------
 const lab=(data.labels||[]).map(l=>{const d=document.createElement('div');d.textContent=l.name;$('lbl').appendChild(d);return {d,v:new THREE.Vector3(l.x,l.y+10,l.z)};});
 let showLabels=true;$('bLabels').onclick=e=>{showLabels=!showLabels;e.currentTarget.classList.toggle('on',showLabels);};
+let showTrees=true;
+function applyTrees(){const H=window.__eraseHidden;for(const k in LEVELS){const L=LEVELS[k];if(!L.mesh||!L.tree)continue;
+  for(const id of L.tree){if(H&&H.has(id))continue;try{L.mesh.setVisibleAt(id,showTrees);}catch(e){}}}window.__cullForce=true;}
+window.__trees=v=>{showTrees=v;$('bTrees').classList.toggle('on',v);applyTrees();};
+$('bTrees').onclick=()=>window.__trees(!showTrees);
 $('bShadow').onclick=e=>{sun.castShadow=!sun.castShadow;e.currentTarget.classList.toggle('on',sun.castShadow);};
 const pv=new THREE.Vector3();
 function drawLabels(){for(const l of lab){pv.copy(l.v).project(camera);const vis=showLabels&&!walking&&pv.z<1&&Math.abs(pv.x)<1.05&&Math.abs(pv.y)<1.05;
@@ -503,10 +519,20 @@ function dangerField(){const D=new Float32Array(NW*NH);for(const b of (pois&&poi
   const [c0,r0]=cellOf(b.p[0],b.p[2]),R=Math.ceil((b.r+25)/NC);for(let r=Math.max(0,r0-R);r<Math.min(NH,r0+R);r++)for(let c=Math.max(0,c0-R);c<Math.min(NW,c0+R);c++){
     const d=Math.hypot(r-r0,c-c0)*NC;if(d<b.r+25)D[r*NW+c]=Math.max(D[r*NW+c],d<b.r?2.5:1.2);}}return D;}
 let DANGER=null;
+// ---------- hot zones: Caleb's own marked hot spots. Inside a zone is near forbidden, the stay-away ring around it is heavily avoided,
+// and the cost fades out over 15 m past that so the route does not hug the ring. Saved in this browser.
+const HZKEY='customsV2HotZones';let hz={zones:[],away:30};try{const o=JSON.parse(localStorage.getItem(HZKEY)||'null');if(o&&Array.isArray(o.zones))hz=o;}catch(e){}
+let HOT=null;
+// a zone you start in or are heading into can't be avoided, so it only gets a light push (leave it the short way)
+function hotField(ends){const H=new Float32Array(NW*NH);const K=hz.away;
+  for(const z of hz.zones){const [c0,r0]=cellOf(z.x,z.z),out=z.r+K+15,R=Math.ceil(out/NC);
+    const f=ends.some(([x,zz])=>Math.hypot(x-z.x,zz-z.z)<z.r+K)?0.12:1;
+    for(let r=Math.max(0,r0-R);r<Math.min(NH,r0+R+1);r++)for(let c=Math.max(0,c0-R);c<Math.min(NW,c0+R+1);c++){const d=Math.hypot(r-r0,c-c0)*NC;if(d>=out)continue;
+      const v=f*(d<z.r?24:d<z.r+K?12:2*(out-d)/15);const k=r*NW+c;if(v>H[k])H[k]=v;}}return H;}
 function astar(s,g,safe){const N=NW*NH,G=new Float32Array(N).fill(Infinity),from=new Int32Array(N).fill(-1),closed=new Uint8Array(N);
   const {cls,clr}=NAV;const gr=Math.floor(g/NW),gc=g%NW;
   const cost=k=>{let v=1;if(cls[k]===4)return 12;if(cls[k]===5)v+=3;if(cls[k]===2)v+=8;if(clr[k]<2)v+=0.8;else if(clr[k]<3)v+=0.25;
-    if(safe){const e=EDGE[k]*NC;v+=3.2*Math.min(Math.max(e-20,0),130)/130+(e<10?1.5*(10-e)/10:0)+DANGER[k];}return v;};
+    if(safe){const e=EDGE[k]*NC;v+=3.2*Math.min(Math.max(e-20,0),130)/130+(e<10?1.5*(10-e)/10:0)+DANGER[k]+HOT[k];}return v;};
   const h=k=>{const dr=Math.abs(Math.floor(k/NW)-gr),dc=Math.abs(k%NW-gc);return (Math.max(dr,dc)+0.4142*Math.min(dr,dc));};
   // binary heap
   let hk=new Int32Array(1<<20),hf=new Float32Array(1<<20),hn=0;
@@ -520,9 +546,9 @@ function astar(s,g,safe){const N=NW*NH,G=new Float32Array(N).fill(Infinity),from
       const ng=G[k]+(d>=4?1.4142:1)*cost(n);if(ng<G[n]){G[n]=ng;from[n]=k;push(n,ng+h(n));}}}
   if(from[g]<0&&g!==s)return null;const path=[];for(let k=g;k>=0;k=from[k]){path.push(k);if(k===s)break;}return path.reverse();}
 // straighten the grid staircase: skip points while the straight line stays on plain walkable cells
-function smooth(path){if(path.length<3)return path;const out=[path[0]];let i=0;
-  const clearLine=(a,b)=>{let r0=Math.floor(a/NW),c0=a%NW;const r1=Math.floor(b/NW),c1=b%NW,dr=Math.abs(r1-r0),dc=Math.abs(c1-c0),sr=r0<r1?1:-1,sc=c0<c1?1:-1;let e=dc-dr;
-    for(;;){const k=r0*NW+c0;if(NAV.cls[k]!==1||NAV.clr[k]<2)return false;if(r0===r1&&c0===c1)return true;const e2=2*e;if(e2>-dr){e-=dr;c0+=sc;}if(e2<dc){e+=dc;r0+=sr;}}};
+function smooth(path,F){if(path.length<3)return path;const out=[path[0]];let i=0;
+  const clearLine=(a,b)=>{const lim=F?Math.max(F[a],F[b])+.01:0;let r0=Math.floor(a/NW),c0=a%NW;const r1=Math.floor(b/NW),c1=b%NW,dr=Math.abs(r1-r0),dc=Math.abs(c1-c0),sr=r0<r1?1:-1,sc=c0<c1?1:-1;let e=dc-dr;
+    for(;;){const k=r0*NW+c0;if(NAV.cls[k]!==1||NAV.clr[k]<2||(F&&F[k]>lim))return false;if(r0===r1&&c0===c1)return true;const e2=2*e;if(e2>-dr){e-=dr;c0+=sc;}if(e2<dc){e+=dc;r0+=sr;}}};
   while(i<path.length-1){let j=Math.min(path.length-1,i+80);while(j>i+1&&!clearLine(path[i],path[j]))j--;out.push(path[j]);i=j;}return out;}
 const routeGrp=new THREE.Group();routeGrp.renderOrder=10;scene.add(routeGrp);
 function ribbon(pts,color,w,lift){const pos=[],idx=[];for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];
@@ -555,8 +581,8 @@ function setMode(m){mode=m;$('rModeEx').classList.toggle('on',m==='exfil');$('rM
   if(me&&(m==='exfil'?exSel.value!=='':goal))runRoutes();else hint(me?(m==='exfil'?'Now pick the exfil you have.':'Now mark where you want to go.'):startHint());}
 $('rModeEx').onclick=()=>setMode('exfil');$('rModeSpot').onclick=()=>setMode('spot');
 function setMe(x,z){me={x,z};const y=heightAt(x,z);const m=mk.find(q=>q.layer==='you');m.v.set(x,y+1.5,z);layerOn.you=true;$('rMark').textContent='Move my marker';runRoutes();}
-let picking=false;   // false, 'me' or 'goal'
-function stopPick(){picking=false;document.body.classList.remove('picking');$('rMark').classList.remove('on');$('rGoal').classList.remove('on');}
+let picking=false;   // false, 'me', 'goal' or 'hot'
+function stopPick(){picking=false;document.body.classList.remove('picking');$('rMark').classList.remove('on');$('rGoal').classList.remove('on');$('hzMark').classList.remove('on');$('hzMark').textContent='Mark hot zones';}
 function startPick(w){const was=picking===w;stopPick();if(was){hint(startHint());return;}picking=w;document.body.classList.add('picking');$(w==='me'?'rMark':'rGoal').classList.add('on');
   hint(w==='me'?'Click the spot on the map where you are.':'Click the spot on the map where you want to go.');}
 $('rMark').onclick=()=>{if(walking){setMe(camera.position.x,camera.position.z);return;}startPick('me');};
@@ -565,22 +591,49 @@ const pickRay=new THREE.Raycaster(),ndc=new THREE.Vector2();let downAt=null;
 canvas.addEventListener('pointerdown',e=>{downAt=[e.clientX,e.clientY];});
 canvas.addEventListener('pointerup',e=>{if(!picking||walking||!downAt||Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>5)return;
   ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);pickRay.setFromCamera(ndc,camera);const hit=pickRay.intersectObjects(terrMeshes,false)[0];if(!hit)return;
+  if(picking==='hot'){hzClick(hit.point.x,hit.point.z);return;}
   const w=picking;stopPick();if(w==='goal')setGoal(hit.point.x,hit.point.z);else setMe(hit.point.x,hit.point.z);});
 exSel.onchange=()=>runRoutes();
 const showR=()=>{if(routes.fast)routes.fast.visible=$('rFast').classList.contains('on');if(routes.safe)routes.safe.visible=$('rSafe').classList.contains('on');};
 $('rFast').onclick=e=>{e.currentTarget.classList.toggle('on');showR();};$('rSafe').onclick=e=>{e.currentTarget.classList.toggle('on');showR();};
 $('rClear').onclick=()=>{stopPick();routeGrp.clear();routes={};me=null;goal=null;layerOn.you=false;layerOn.goal=false;exSel.value='';$('rRes').hidden=true;$('rMark').textContent='Mark where I am';$('rGoal').textContent='Mark where I want to go';hint(startHint());};
+const hzGrp=new THREE.Group();hzGrp.renderOrder=9;scene.add(hzGrp);
+function hzDisc(x,z,r0,r1,color,op){const S=64,RINGS=Math.max(2,Math.ceil((r1-r0)/3)),pos=[],idx=[];
+  for(let i=0;i<=RINGS;i++){const rr=r0+(r1-r0)*i/RINGS;for(let j=0;j<S;j++){const a=j/S*6.2832,px=x+rr*Math.cos(a),pz=z+rr*Math.sin(a);pos.push(px,heightAt(px,pz)+0.3,pz);}}
+  for(let i=0;i<RINGS;i++)for(let j=0;j<S;j++){const a=i*S+j,b=i*S+(j+1)%S,c=a+S,d=b+S;idx.push(a,c,b,b,c,d);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);
+  const grp=new THREE.Group();
+  grp.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})));
+  grp.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,transparent:true,opacity:op*.35,depthTest:false,depthWrite:false,side:THREE.DoubleSide})));return grp;}
+function hzRender(){hzGrp.clear();for(const z of hz.zones){hzGrp.add(hzDisc(z.x,z.z,0,z.r,0xff2d2d,.38),hzDisc(z.x,z.z,z.r-.9,z.r,0xff2d2d,.95));
+    if(hz.away>0)hzGrp.add(hzDisc(z.x,z.z,z.r,z.r+hz.away,0xff9f1c,.2),hzDisc(z.x,z.z,z.r+hz.away-.9,z.r+hz.away,0xff9f1c,.9));}
+  $('hzHint').textContent=hz.zones.length?`${hz.zones.length} hot zone${hz.zones.length===1?'':'s'}. Red is the zone, orange is the ${hz.away} m the safer route stays out of.`+(picking==='hot'?' Keep clicking to add more, click inside one to remove it.':''):(picking==='hot'?'Click every hot spot on the map. Click inside a zone to remove it.':'Click Mark hot zones, then click every hot spot on the map. Click inside a zone to remove it.');}
+function hzChanged(){try{localStorage.setItem(HZKEY,JSON.stringify(hz));}catch(e){}HOT=null;hzRender();if(me&&routes&&Object.keys(routes).length)runRoutes();}
+function hzClick(x,z){let bi=-1,bd=1e9;hz.zones.forEach((q,i)=>{const d=Math.hypot(q.x-x,q.z-z);if(d<q.r&&d<bd){bd=d;bi=i;}});
+  if(bi>=0)hz.zones.splice(bi,1);else hz.zones.push({x:+x.toFixed(1),z:+z.toFixed(1),r:+$('hzSize').value});hzChanged();}
+$('hzMark').onclick=()=>{if(walking){hzClick(camera.position.x,camera.position.z);return;}if(picking==='hot'){stopPick();hzRender();return;}
+  stopPick();picking='hot';document.body.classList.add('picking');$('hzMark').classList.add('on');$('hzMark').textContent='Done marking';hzRender();};
+$('hzSize').oninput=e=>{$('hzSizeV').textContent=e.target.value+' m';};
+$('hzSize').onchange=e=>{if(picking==='hot'&&hz.zones.length){hz.zones[hz.zones.length-1].r=+e.target.value;hzChanged();}};   // while marking, the slider resizes the zone you just placed
+$('hzAway').value=hz.away;$('hzAwayV').textContent=hz.away+' m';
+$('hzAway').oninput=e=>{$('hzAwayV').textContent=e.target.value+' m';};$('hzAway').onchange=e=>{hz.away=+e.target.value;hzChanged();};
+$('hzUndo').onclick=()=>{if(hz.zones.length){hz.zones.pop();hzChanged();}};
+$('hzClear').onclick=()=>{if(hz.zones.length&&confirm('Remove all your hot zones?')){hz.zones=[];hzChanged();}};
+window.__routeTo=async(sx,sz,gx,gz)=>{setMode('spot');goal={x:gx,z:gz};goalMk.v.set(gx,heightAt(gx,gz)+1.5,gz);layerOn.goal=true;me={x:sx,z:sz};layerOn.you=true;mk.find(q=>q.layer==='you').v.set(sx,heightAt(sx,sz)+1.5,sz);await runRoutes();return window.__lastRoute;};
+window.__hz=()=>hz;window.__hzSet=o=>{hz=o;hzChanged();};
+hzRender();
 async function runRoutes(){if(!me){hint('Now mark where you are on the map.');return;}
   if(mode==='exfil'&&exSel.value===''){hint('Now pick the exfil you have.');return;}if(mode==='spot'&&!goal){hint('Now mark where you want to go.');return;}
   const ex=mode==='exfil'?pois.exfils[+exSel.value]:{name:'your marked spot',p:[goal.x,0,goal.z]};hint('Finding routes…');window.__lastRoute={};const T0=performance.now();await new Promise(r=>setTimeout(r,30));
   try{await loadNav();}catch(e){hint('Route data is missing.');return;}if(!DANGER)DANGER=dangerField();
   const s=snap(me.x,me.z),g=snap(ex.p[0],ex.p[2]);if(s<0||g<0){hint(g<0&&s>=0&&mode==='spot'?'Your destination is outside the playable area. Move it onto open ground.':'That spot is outside the playable area.');return;}
   routeGrp.clear();routes={};const res={};
+  HOT=hotField([[me.x,me.z],[ex.p[0],ex.p[2]]]);
   for(const [key,safe,col,w] of [['safe',true,0x38d39f,1.3],['fast',false,0xff3b30,1.0]]){const p=astar(s,g,safe);if(!p){res[key]=null;continue;}
-    const {pts,len}=toPts(smooth(p));(window.__lastRoute=window.__lastRoute||{})[key]=pts.map(v=>[+v.x.toFixed(1),+v.z.toFixed(1)]);const m=ribbon(pts,col,w,safe?0.35:0.5);routeGrp.add(m);routes[key]=m;res[key]=len;}
+    const {pts,len}=toPts(smooth(p,safe?HOT:null));(window.__lastRoute=window.__lastRoute||{})[key]=pts.map(v=>[+v.x.toFixed(1),+v.z.toFixed(1)]);const m=ribbon(pts,col,w,safe?0.35:0.5);routeGrp.add(m);routes[key]=m;res[key]=len;}
   if(!res.fast){hint(mode==='spot'?'No walkable route found between those spots. Try moving either marker onto open ground.':'No walkable route found from that spot. Try marking a spot on open ground.');$('rRes').hidden=true;return;}
   $('rFastD').textContent=Math.round(res.fast)+' m';$('rSafeD').textContent=res.safe?Math.round(res.safe)+' m':'–';$('rRes').hidden=false;showR();
-  window.__routeMs=performance.now()-T0;hint(`To ${ex.name}. Routes stay inside the map outline, avoid walls and deep water, and only vault where the climb is 0.4 m or less, counting ramps and objects right against a wall, never over barbed wire or invisible walls. Gaps 0.9 m or taller under a wall are crossed crouching. The safer one keeps near the edge of the map and away from boss areas.`);}
+  window.__routeMs=performance.now()-T0;hint(`To ${ex.name}. Routes stay inside the map outline, avoid walls and deep water, and only vault where the climb is 0.4 m or less, counting ramps and objects right against a wall, never over barbed wire or invisible walls. Gaps 0.9 m or taller under a wall are crossed crouching. The safer one keeps near the edge of the map and away from boss areas${hz.zones.length?` and stays ${hz.away} m clear of your ${hz.zones.length} hot zone${hz.zones.length===1?'':'s'} where it can`:''}.`);}
 window.__look=(x,y,z,tx,ty,tz)=>{exitWalk();camera.position.set(x,y,z);controls.target.set(tx,ty,tz);controls.update();};
 // ---------- find an item: every spot an item can spawn (loot_items.json, built by build_loot.py) ----------
 let FI=null,findMk=[];const PRE10S='(pre-1.0, may differ now)';
@@ -662,7 +715,7 @@ function stamp(x,z,r){const c0=Math.floor((x-r+920)/.5),c1=Math.ceil((x+r+920)/.
   const L=LEVELS[current];if(L&&L.bid&&L.mesh){const B=L.bid;for(let i=0;i<B.length;i+=3){if(hidden.has(B[i]))continue;if((B[i+1]-x)**2+(B[i+2]-z)**2<=r*r){hidden.add(B[i]);try{L.mesh.setVisibleAt(B[i],false);}catch(e){}}}}}
 function strokeSeg(a,b,r){const d=Math.hypot(b[0]-a[0],b[1]-a[1]);const n=Math.max(1,Math.ceil(d/(r*.4)));for(let i=1;i<=n;i++)stamp(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n,r);}
 function rebuild(){ERASE.fill(0);hidden.clear();for(const s of strokes){stamp(s.pts[0][0],s.pts[0][1],s.r);for(let i=1;i<s.pts.length;i++)strokeSeg(s.pts[i-1],s.pts[i],s.r);}eraseTex.needsUpdate=true;}
-window.__eraseRebuild=rebuild;
+window.__eraseRebuild=rebuild;window.__eraseHidden=hidden;
 fetch('erase.json').then(r=>r.json()).then(a=>{strokes=a;rebuild();}).catch(()=>{});
 }
 
