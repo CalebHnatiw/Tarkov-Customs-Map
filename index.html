@@ -151,13 +151,6 @@ body.circling canvas{cursor:crosshair}
       <button id="rSafe" class="on"><span><span class="key" style="background:#38d39f"></span> Safer, along the edge</span><span id="rSafeD"></span></button>
       <button id="rClear">Clear route</button>
     </div>
-    <div id="hz">Hot zones <span class="t" style="color:var(--dim);font-size:12px">(the safer route avoids these)</span>
-      <button id="hzMark" style="width:100%;margin-top:4px" title="Click the map to add a hot zone. Click inside one to remove it">Mark hot zones</button>
-      <label class="esz">Zone size <input id="hzSize" type="range" min="5" max="80" step="1" value="20"> <span id="hzSizeV">20 m</span></label>
-      <label class="esz">Stay away <input id="hzAway" type="range" min="0" max="100" step="5" value="30"> <span id="hzAwayV">30 m</span></label>
-      <div class="hint" id="hzHint">Click Mark hot zones, then click every hot spot on the map. Click inside a zone to remove it.</div>
-      <div class="nbtns"><button id="hzUndo">Undo</button><button id="hzClear">Clear all</button></div>
-    </div>
   </div>
   <small id="lNote"></small>
 </div>
@@ -519,16 +512,18 @@ function dangerField(){const D=new Float32Array(NW*NH);for(const b of (pois&&poi
   const [c0,r0]=cellOf(b.p[0],b.p[2]),R=Math.ceil((b.r+25)/NC);for(let r=Math.max(0,r0-R);r<Math.min(NH,r0+R);r++)for(let c=Math.max(0,c0-R);c<Math.min(NW,c0+R);c++){
     const d=Math.hypot(r-r0,c-c0)*NC;if(d<b.r+25)D[r*NW+c]=Math.max(D[r*NW+c],d<b.r?2.5:1.2);}}return D;}
 let DANGER=null;
-// ---------- hot zones: Caleb's own marked hot spots. Inside a zone is near forbidden, the stay-away ring around it is heavily avoided,
-// and the cost fades out over 15 m past that so the route does not hug the ring. Saved in this browser.
-const HZKEY='customsV2HotZones';let hz={zones:[],away:30};try{const o=JSON.parse(localStorage.getItem(HZKEY)||'null');if(o&&Array.isArray(o.zones))hz=o;}catch(e){}
+// ---------- hot zones (Caleb marks them, same as Streets): invisible to viewers, only the safer route avoids them, the fastest route ignores them.
+// Inside a zone is close to no-go (crossed only when there is no other way), the stay-away ring is heavily avoided, then a 15 m fade.
+// Live list: artifact db collection `hot` (zones {x,z,r,t}, plus doc `_cfg` {away}). The public map gets the same zones baked into hot.json.
+let hz={zones:[],away:35};
 let HOT=null;
-// a zone you start in or are heading into can't be avoided, so it only gets a light push (leave it the short way)
+const hzApply=()=>{HOT=null;if(me&&routes&&Object.keys(routes).length)runRoutes();};
+fetch('hot.json').then(r=>r.ok?r.json():null).then(o=>{if(o&&Array.isArray(o.zones)&&!window.__hzLive){hz=o;hzApply();}}).catch(()=>{});
 function hotField(ends){const H=new Float32Array(NW*NH);const K=hz.away;
   for(const z of hz.zones){const [c0,r0]=cellOf(z.x,z.z),out=z.r+K+15,R=Math.ceil(out/NC);
-    const f=ends.some(([x,zz])=>Math.hypot(x-z.x,zz-z.z)<z.r+K)?0.12:1;
+    const f=ends.some(([x,zz])=>Math.hypot(x-z.x,zz-z.z)<z.r+K)?0.08:1;
     for(let r=Math.max(0,r0-R);r<Math.min(NH,r0+R+1);r++)for(let c=Math.max(0,c0-R);c<Math.min(NW,c0+R+1);c++){const d=Math.hypot(r-r0,c-c0)*NC;if(d>=out)continue;
-      const v=f*(d<z.r?24:d<z.r+K?12:2*(out-d)/15);const k=r*NW+c;if(v>H[k])H[k]=v;}}return H;}
+      const v=f*(d<z.r?250:d<z.r+K?25:2*(out-d)/15);const k=r*NW+c;if(v>H[k])H[k]=v;}}return H;}
 function astar(s,g,safe){const N=NW*NH,G=new Float32Array(N).fill(Infinity),from=new Int32Array(N).fill(-1),closed=new Uint8Array(N);
   const {cls,clr}=NAV;const gr=Math.floor(g/NW),gc=g%NW;
   const cost=k=>{let v=1;if(cls[k]===4)return 12;if(cls[k]===5)v+=3;if(cls[k]===2)v+=8;if(clr[k]<2)v+=0.8;else if(clr[k]<3)v+=0.25;
@@ -582,7 +577,7 @@ function setMode(m){mode=m;$('rModeEx').classList.toggle('on',m==='exfil');$('rM
 $('rModeEx').onclick=()=>setMode('exfil');$('rModeSpot').onclick=()=>setMode('spot');
 function setMe(x,z){me={x,z};const y=heightAt(x,z);const m=mk.find(q=>q.layer==='you');m.v.set(x,y+1.5,z);layerOn.you=true;$('rMark').textContent='Move my marker';runRoutes();}
 let picking=false;   // false, 'me', 'goal' or 'hot'
-function stopPick(){picking=false;document.body.classList.remove('picking');$('rMark').classList.remove('on');$('rGoal').classList.remove('on');$('hzMark').classList.remove('on');$('hzMark').textContent='Mark hot zones';}
+function stopPick(){picking=false;document.body.classList.remove('picking');$('rMark').classList.remove('on');$('rGoal').classList.remove('on');if($('hzMark')){$('hzMark').classList.remove('on');$('hzMark').textContent='Mark hot zones';window.__hzDraw?.();}}
 function startPick(w){const was=picking===w;stopPick();if(was){hint(startHint());return;}picking=w;document.body.classList.add('picking');$(w==='me'?'rMark':'rGoal').classList.add('on');
   hint(w==='me'?'Click the spot on the map where you are.':'Click the spot on the map where you want to go.');}
 $('rMark').onclick=()=>{if(walking){setMe(camera.position.x,camera.position.z);return;}startPick('me');};
@@ -591,37 +586,13 @@ const pickRay=new THREE.Raycaster(),ndc=new THREE.Vector2();let downAt=null;
 canvas.addEventListener('pointerdown',e=>{downAt=[e.clientX,e.clientY];});
 canvas.addEventListener('pointerup',e=>{if(!picking||walking||!downAt||Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>5)return;
   ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);pickRay.setFromCamera(ndc,camera);const hit=pickRay.intersectObjects(terrMeshes,false)[0];if(!hit)return;
-  if(picking==='hot'){hzClick(hit.point.x,hit.point.z);return;}
+  if(picking==='hot'){window.__hzClick?.(hit.point.x,hit.point.z);return;}
   const w=picking;stopPick();if(w==='goal')setGoal(hit.point.x,hit.point.z);else setMe(hit.point.x,hit.point.z);});
 exSel.onchange=()=>runRoutes();
 const showR=()=>{if(routes.fast)routes.fast.visible=$('rFast').classList.contains('on');if(routes.safe)routes.safe.visible=$('rSafe').classList.contains('on');};
 $('rFast').onclick=e=>{e.currentTarget.classList.toggle('on');showR();};$('rSafe').onclick=e=>{e.currentTarget.classList.toggle('on');showR();};
 $('rClear').onclick=()=>{stopPick();routeGrp.clear();routes={};me=null;goal=null;layerOn.you=false;layerOn.goal=false;exSel.value='';$('rRes').hidden=true;$('rMark').textContent='Mark where I am';$('rGoal').textContent='Mark where I want to go';hint(startHint());};
-const hzGrp=new THREE.Group();hzGrp.renderOrder=9;scene.add(hzGrp);
-function hzDisc(x,z,r0,r1,color,op){const S=64,RINGS=Math.max(2,Math.ceil((r1-r0)/3)),pos=[],idx=[];
-  for(let i=0;i<=RINGS;i++){const rr=r0+(r1-r0)*i/RINGS;for(let j=0;j<S;j++){const a=j/S*6.2832,px=x+rr*Math.cos(a),pz=z+rr*Math.sin(a);pos.push(px,heightAt(px,pz)+0.3,pz);}}
-  for(let i=0;i<RINGS;i++)for(let j=0;j<S;j++){const a=i*S+j,b=i*S+(j+1)%S,c=a+S,d=b+S;idx.push(a,c,b,b,c,d);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);
-  const grp=new THREE.Group();
-  grp.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})));
-  grp.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,transparent:true,opacity:op*.35,depthTest:false,depthWrite:false,side:THREE.DoubleSide})));return grp;}
-function hzRender(){hzGrp.clear();for(const z of hz.zones){hzGrp.add(hzDisc(z.x,z.z,0,z.r,0xff2d2d,.38),hzDisc(z.x,z.z,z.r-.9,z.r,0xff2d2d,.95));
-    if(hz.away>0)hzGrp.add(hzDisc(z.x,z.z,z.r,z.r+hz.away,0xff9f1c,.2),hzDisc(z.x,z.z,z.r+hz.away-.9,z.r+hz.away,0xff9f1c,.9));}
-  $('hzHint').textContent=hz.zones.length?`${hz.zones.length} hot zone${hz.zones.length===1?'':'s'}. Red is the zone, orange is the ${hz.away} m the safer route stays out of.`+(picking==='hot'?' Keep clicking to add more, click inside one to remove it.':''):(picking==='hot'?'Click every hot spot on the map. Click inside a zone to remove it.':'Click Mark hot zones, then click every hot spot on the map. Click inside a zone to remove it.');}
-function hzChanged(){try{localStorage.setItem(HZKEY,JSON.stringify(hz));}catch(e){}HOT=null;hzRender();if(me&&routes&&Object.keys(routes).length)runRoutes();}
-function hzClick(x,z){let bi=-1,bd=1e9;hz.zones.forEach((q,i)=>{const d=Math.hypot(q.x-x,q.z-z);if(d<q.r&&d<bd){bd=d;bi=i;}});
-  if(bi>=0)hz.zones.splice(bi,1);else hz.zones.push({x:+x.toFixed(1),z:+z.toFixed(1),r:+$('hzSize').value});hzChanged();}
-$('hzMark').onclick=()=>{if(walking){hzClick(camera.position.x,camera.position.z);return;}if(picking==='hot'){stopPick();hzRender();return;}
-  stopPick();picking='hot';document.body.classList.add('picking');$('hzMark').classList.add('on');$('hzMark').textContent='Done marking';hzRender();};
-$('hzSize').oninput=e=>{$('hzSizeV').textContent=e.target.value+' m';};
-$('hzSize').onchange=e=>{if(picking==='hot'&&hz.zones.length){hz.zones[hz.zones.length-1].r=+e.target.value;hzChanged();}};   // while marking, the slider resizes the zone you just placed
-$('hzAway').value=hz.away;$('hzAwayV').textContent=hz.away+' m';
-$('hzAway').oninput=e=>{$('hzAwayV').textContent=e.target.value+' m';};$('hzAway').onchange=e=>{hz.away=+e.target.value;hzChanged();};
-$('hzUndo').onclick=()=>{if(hz.zones.length){hz.zones.pop();hzChanged();}};
-$('hzClear').onclick=()=>{if(hz.zones.length&&confirm('Remove all your hot zones?')){hz.zones=[];hzChanged();}};
-window.__routeTo=async(sx,sz,gx,gz)=>{setMode('spot');goal={x:gx,z:gz};goalMk.v.set(gx,heightAt(gx,gz)+1.5,gz);layerOn.goal=true;me={x:sx,z:sz};layerOn.you=true;mk.find(q=>q.layer==='you').v.set(sx,heightAt(sx,sz)+1.5,sz);await runRoutes();return window.__lastRoute;};
-window.__hz=()=>hz;window.__hzSet=o=>{hz=o;hzChanged();};
-hzRender();
+window.__hz=()=>hz;
 async function runRoutes(){if(!me){hint('Now mark where you are on the map.');return;}
   if(mode==='exfil'&&exSel.value===''){hint('Now pick the exfil you have.');return;}if(mode==='spot'&&!goal){hint('Now mark where you want to go.');return;}
   const ex=mode==='exfil'?pois.exfils[+exSel.value]:{name:'your marked spot',p:[goal.x,0,goal.z]};hint('Finding routes…');window.__lastRoute={};const T0=performance.now();await new Promise(r=>setTimeout(r,30));
@@ -633,7 +604,7 @@ async function runRoutes(){if(!me){hint('Now mark where you are on the map.');re
     const {pts,len}=toPts(smooth(p,safe?HOT:null));(window.__lastRoute=window.__lastRoute||{})[key]=pts.map(v=>[+v.x.toFixed(1),+v.z.toFixed(1)]);const m=ribbon(pts,col,w,safe?0.35:0.5);routeGrp.add(m);routes[key]=m;res[key]=len;}
   if(!res.fast){hint(mode==='spot'?'No walkable route found between those spots. Try moving either marker onto open ground.':'No walkable route found from that spot. Try marking a spot on open ground.');$('rRes').hidden=true;return;}
   $('rFastD').textContent=Math.round(res.fast)+' m';$('rSafeD').textContent=res.safe?Math.round(res.safe)+' m':'–';$('rRes').hidden=false;showR();
-  window.__routeMs=performance.now()-T0;hint(`To ${ex.name}. Routes stay inside the map outline, avoid walls and deep water, and only vault where the climb is 0.4 m or less, counting ramps and objects right against a wall, never over barbed wire or invisible walls. Gaps 0.9 m or taller under a wall are crossed crouching. The safer one keeps near the edge of the map and away from boss areas${hz.zones.length?` and stays ${hz.away} m clear of your ${hz.zones.length} hot zone${hz.zones.length===1?'':'s'} where it can`:''}.`);}
+  window.__routeMs=performance.now()-T0;hint(`To ${ex.name}. Routes stay inside the map outline, avoid walls and deep water, and only vault where the climb is 0.4 m or less, counting ramps and objects right against a wall, never over barbed wire or invisible walls. Gaps 0.9 m or taller under a wall are crossed crouching. The safer one keeps near the edge of the map and away from boss areas${hz.zones.length?' and known hot spots':''}.`);}
 window.__look=(x,y,z,tx,ty,tz)=>{exitWalk();camera.position.set(x,y,z);controls.target.set(tx,ty,tz);controls.update();};
 // ---------- find an item: every spot an item can spawn (loot_items.json, built by build_loot.py) ----------
 let FI=null,findMk=[];const PRE10S='(pre-1.0, may differ now)';
