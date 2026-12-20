@@ -205,7 +205,7 @@ const PERF=(()=>{let gpu='';try{const gl=renderer.getContext(),e=gl.getExtension
 window.__perf=PERF;
 sun.shadow.mapSize.set(PERF.strong?4096:2048,PERF.strong?4096:2048);if(PERF.weak)sun.castShadow=false;
 // important things never hidden by size (Caleb, 2026-12-19): roofs, buildings, walls, vehicles, tanks, trains (keep_0.10.json or the pack's list)
-let KEEP=new Set();try{KEEP=new Set(await fetch('keep_0.10.json').then(r=>r.ok?r.json():[]));}catch(e){}
+let KEEP=new Set();   // filled from the pack's placements file
 PERF.pr=TEST?1:PERF.weak?1:Math.min(devicePixelRatio,1.5);renderer.setPixelRatio(PERF.pr);renderer.shadowMap.autoUpdate=false;
 const wake=n=>{PERF.dirty=Math.max(PERF.dirty,n||20);};window.__wake=wake;
 // speed check: draw n frames now and wait for the GPU, returns ms per frame (window.__bench(10))
@@ -757,6 +757,10 @@ window.__eraseRebuild=rebuild;window.__eraseHidden=hidden;
 fetch('erase.json').then(r=>r.json()).then(a=>{strokes=a;rebuild();}).catch(()=>{});
 }
 
+// culling for every map, every 100 ms while the view moves (250 ms when still), instead of three.js testing every object twice
+// a frame (view and shadow): objects outside a widened view are hidden, and an object under 12 m across stays drawn while
+// radius / distance is above the limit: about 1 pixel on screen (Caleb, 2026-12-19: zoomed out, every object must still show), 2 pixels on
+// weak devices; PERF.cullMul raises it only when a computer runs below ~25 fps. Trees toggle and erased objects go through the same pass.
 // culling for every map, every 100 ms while the view moves (250 ms when still), instead of three.js testing every object twice
 // a frame (view and shadow): objects outside a widened view are hidden, and an object under 12 m across stays drawn while
 // radius / distance is above the limit: about 1 pixel on screen (Caleb, 2026-12-19: zoomed out, every object must still show), 2 pixels on
