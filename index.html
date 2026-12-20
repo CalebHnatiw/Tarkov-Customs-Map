@@ -106,6 +106,26 @@ body.circling canvas{cursor:crosshair}
 #loading .lpct{min-width:56px;text-align:right;font-family:'Archivo Black',sans-serif;font-size:20px;font-variant-numeric:tabular-nums}
 #loading .lmsg{margin-top:10px;font-size:13px;color:#555}
 </style>
+<style id="uiPatch">/* side menu hide/show and phone layout (Caleb, 2026-12-19) */
+#pToggle{top:96px;left:16px;z-index:6;min-height:34px;padding:5px 12px}
+body:not(.panelOff) #layers{top:138px;max-height:calc(100vh - 262px);max-height:calc(100dvh - 262px)}
+body.panelOff #layers{display:none}
+canvas{height:100vh;height:100dvh;touch-action:none}
+@media (pointer:coarse) and (hover:none){#bWalk{display:none}}
+@media (max-width:820px),(max-height:520px){
+  #title{top:8px;left:8px;padding:4px 8px;max-width:calc(100vw - 16px)}#title h1{font-size:17px}#title p{display:none}#title .wip{font-size:10px;padding:1px 5px}
+  #tools{top:8px;right:8px;gap:4px;max-width:calc(100vw - 190px)}#tools button{min-height:30px;padding:3px 8px;font-size:13px}
+  #pToggle{top:50px;left:8px;min-height:30px;padding:3px 10px;font-size:13px}
+  body:not(.panelOff) #layers{top:86px;left:8px;width:min(300px,calc(100vw - 16px));max-height:calc(100vh - 96px);max-height:calc(100dvh - 96px);font-size:13px;padding:6px 8px}
+  #layers button{min-height:32px}
+  #quality{left:auto;right:8px;bottom:8px;padding:4px 6px;font-size:12px}#quality small{display:none}#quality .seg button{min-height:28px;padding:2px 8px;font-size:12px}
+  #info{display:none}
+  #lbl div{font-size:11px;padding:1px 5px}
+  #poi .nm{font-size:11px}
+  #ldMini{bottom:52px}
+}
+@media (max-width:520px){#tools{max-width:calc(100vw - 16px);top:auto;bottom:86px;right:8px;justify-content:flex-end;align-items:flex-end}#quality{bottom:8px}}
+</style>
 <div class="hud" id="title"><h1>Customs 3D map</h1><p>Fan-made help map for Escape from Tarkov. Not affiliated with Battlestate Games.</p></div>
 <div class="hud" id="tools">
   <button id="bWalk" title="Walk at eye height: W A S D to move, drag to look, Shift to run">Walk</button>
@@ -367,6 +387,14 @@ await setQuality('light');
 const busy=async q=>{const L=LEVELS[q];if(!L.mesh)await ldLevel(L.ratio,q==='high'?'Loading Detailed quality':'Loading Light quality');await setQuality(q);ldPct(100);$('loading')?.remove();};
 $('qLight').onclick=()=>busy('light');$('qHigh').onclick=()=>busy('high');
 
+// side menu hide/show (Caleb, 2026-12-19): hide the menu to see the map, 'Show menu' brings it back; phones start with it hidden
+{const b=document.createElement('button');b.id='pToggle';b.className='hud';b.setAttribute('aria-controls','layers');document.body.appendChild(b);
+  const small=matchMedia('(max-width:820px),(max-height:520px)').matches;
+  const set=(off,keep)=>{document.body.classList.toggle('panelOff',off);b.textContent=off?'\u2630 Show menu':'\u2715 Hide menu';b.setAttribute('aria-expanded',String(!off));
+    if(keep)try{localStorage.setItem('mapMenuOff',off?'1':'0');}catch(e){}window.__wake?.(5);};
+  let saved=null;try{saved=localStorage.getItem('mapMenuOff');}catch(e){}
+  set(saved===null?small:saved==='1',false);b.onclick=()=>set(!document.body.classList.contains('panelOff'),true);
+  window.__menu=v=>set(!v,true);}
 // ---------- labels ----------
 const lab=(data.labels||[]).map(l=>{const d=document.createElement('div');d.textContent=l.name;$('lbl').appendChild(d);return {d,v:new THREE.Vector3(l.x,l.y+10,l.z)};});
 let showLabels=true;$('bLabels').onclick=e=>{showLabels=!showLabels;e.currentTarget.classList.toggle('on',showLabels);};
@@ -757,10 +785,6 @@ window.__eraseRebuild=rebuild;window.__eraseHidden=hidden;
 fetch('erase.json').then(r=>r.json()).then(a=>{strokes=a;rebuild();}).catch(()=>{});
 }
 
-// culling for every map, every 100 ms while the view moves (250 ms when still), instead of three.js testing every object twice
-// a frame (view and shadow): objects outside a widened view are hidden, and an object under 12 m across stays drawn while
-// radius / distance is above the limit: about 1 pixel on screen (Caleb, 2026-12-19: zoomed out, every object must still show), 2 pixels on
-// weak devices; PERF.cullMul raises it only when a computer runs below ~25 fps. Trees toggle and erased objects go through the same pass.
 // culling for every map, every 100 ms while the view moves (250 ms when still), instead of three.js testing every object twice
 // a frame (view and shadow): objects outside a widened view are hidden, and an object under 12 m across stays drawn while
 // radius / distance is above the limit: about 1 pixel on screen (Caleb, 2026-12-19: zoomed out, every object must still show), 2 pixels on
